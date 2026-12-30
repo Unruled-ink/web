@@ -203,10 +203,13 @@ button.barrel:hover:not(.on) { transform: translateY(29px); }
   .appbar { justify-content: flex-end; inset: 10px 10px auto; }
   .opened .appbar { inset: 14px 14px auto; }
   .chapters { inset: 0 20px auto; width: auto; height: 42svh; }
-  .chapter { justify-content: flex-start; padding-top: 70px; }
+  .chapter { inset: 0 0 auto; padding-top: 70px; }
   .chapter p { margin-top: 10px; }
-  .versions, .silence, .veil { display: none; }
-  .chapter.wide { display: block; inset: 0; width: auto; }
+  .versions, .silence { display: none; }
+  .chapter.wide { display: block; inset: 0 0 auto; width: auto; }
+  /* 文字下面垫一层白，下沿淡出，画从底下穿过去也不会和字叠在一起 */
+  .veil { inset: 0 0 auto; width: auto; height: calc(var(--text, 240px) + 72px); background: linear-gradient(#fff calc(100% - 62px), rgb(255 255 255 / 0.72) calc(100% - 36px), rgb(255 255 255 / 0)); transition: opacity 0.4s, height 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .opened .veil { opacity: 1; }
   .wide p { margin-top: 10px; }
   .appfoot { gap: 10px; z-index: 6; }
   .pencil svg { scale: 0.68; }

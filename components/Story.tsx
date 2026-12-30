@@ -73,6 +73,7 @@ export function Story() {
   const svg = useRef<SVGSVGElement>(null);
   const pencil = useRef<HTMLDivElement>(null);
   const spark = useRef<HTMLDivElement>(null);
+  const veil = useRef<HTMLDivElement>(null);
   const tagA = useRef<HTMLDivElement>(null);
   const tagB = useRef<HTMLDivElement>(null);
   const askTag = useRef<HTMLDivElement>(null);
@@ -98,6 +99,8 @@ export function Story() {
     let vw = 0;
     let vh = 0;
     let introEnd = 0;
+    const texts = [...root.current!.querySelectorAll<HTMLElement>('.chapter')];
+    let textEnds: number[] = []; // 手机上每一章的文字到哪里结束
     let cam: { x: number; y: number; k: number } | null = null; // 画面中心对应的世界坐标，k 是缩放的对数
     let pen = { x: 0, y: 0, lift: 1, show: 0 };
     let idle = 0;
@@ -115,6 +118,7 @@ export function Story() {
       vw = stage.current!.clientWidth;
       vh = stage.current!.clientHeight;
       introEnd = intro.current!.offsetHeight;
+      textEnds = texts.map((el) => el.offsetHeight);
     };
 
     // 第 k 章对应的滚动位置。舞台是固定的，章与章之间直接跳过去，画面上看不出滚动
@@ -218,7 +222,11 @@ export function Story() {
       it.style.visibility = e > 0.4 ? 'hidden' : '';
 
       // ---- 镜头 ----
-      const free: Rect = k === 0 ? [0.05, 0.12, 0.9, 0.68] : tall ? [0.05, 0.4, 0.9, 0.36] : k === CHAPTERS.length - 1 ? [0.035, 0.3, 0.93, 0.55] : [0.4, 0.13, 0.565, 0.66];
+      // 手机上文字在上、画在下：白色柔边盖到文字下沿，取景也从那里往下
+      const textEnd = tall && k > 0 ? textEnds[k - 1] : 0;
+      if (textEnd) veil.current!.style.setProperty('--text', `${textEnd}px`);
+      const low = Math.max(0.4, (textEnd + 40) / vh);
+      const free: Rect = k === 0 ? [0.05, 0.12, 0.9, 0.68] : tall ? [0.05, low, 0.9, 0.76 - low] : k === CHAPTERS.length - 1 ? [0.035, 0.3, 0.93, 0.55] : [0.4, 0.13, 0.565, 0.66];
       const f = tall && ch.tall ? ch.tall : ch.focus;
       const scale = Math.min((free[2] * w) / f[2], (free[3] * h) / f[3]);
       const cx0 = f[0] + f[2] / 2 - ((free[0] + free[2] / 2 - 0.5) * w) / scale;
@@ -262,7 +270,7 @@ export function Story() {
       pin(tagA.current!, 486, 330, k === 1 && t > 8.8);
       pin(tagB.current!, 496, 462, k === 1 && t > 10.6);
       pin(askTag.current!, 424, 470, k === 4 && t > 39);
-      pin(keepTag.current!, 432, 552, k === 5 && t > 51.4);
+      pin(keepTag.current!, 432, tall ? 633 : 552, k === 5 && t > 51.4);
 
       // ---- 字幕 ----
       clock.current!.textContent = mmss(clockAt(t));
@@ -283,6 +291,7 @@ export function Story() {
     const ro = new ResizeObserver(size);
     ro.observe(stage.current!);
     ro.observe(intro.current!);
+    texts.forEach((el) => ro.observe(el));
     raf = requestAnimationFrame(frame);
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('wheel', byUser, { passive: true });
@@ -326,7 +335,7 @@ export function Story() {
           <div className="bezel" aria-hidden="true" />
           <div className="screen">
             <svg ref={svg} className="canvas" role="img" aria-label="A sketch of an automatic cat feeder growing as someone talks, with the answer to a question drawn in orange." />
-            <div className="veil" aria-hidden="true" />
+            <div className="veil" ref={veil} aria-hidden="true" />
             <div className="appbar">
               <div className="group">
                 <span className="tool"><Ui d={UI.back} /></span>
