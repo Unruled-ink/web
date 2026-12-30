@@ -4,6 +4,7 @@ import type { Said } from './gate';
 // Live 模式里听到一句话之后怎么办。用 OpenAI 的 Decisions API，它直接给概率，不生成文字。分两步：
 //   1. 说完没？很短的一问。没说完就等下半句
 //   2. 说完了，要不要回？
+// 等了几秒还没有下半句，应用会带着 settled 再问一次：第一步放宽，只拦明显断在半句上的
 // 另外告诉应用：这句话是不是在让它接着讲。它讲到一半时听到「嗯」「继续」，应该往下讲，不是重新回答
 
 export type Turn = 'wait' | 'quiet' | 'reply';
@@ -32,21 +33,20 @@ const KIND = {
 };
 const WANTS = ['asking', 'handing over', 'answering'], GO = ['handing over', 'acknowledging'];
 
-/** 用一百多句中英文实测定的。第一步放得松，漏过去的半句还有第二步拦；第二步收得紧，插嘴比慢一拍更糟 */
-const LIMIT = { finished: 0.15, reply: 0.6 };
+/** 用两百多句中英文实测定的。第一步误判成没说完，只是多等两秒再问一次；第二步收得紧，插嘴比慢一拍更糟 */
+const LIMIT = { finished: 0.2, settled: 0.05, reply: 0.6 };
 
 /** 听写会给没说完的话也加上问号或句号，所以去掉结尾的标点再判断 */
 const bare = (s: string) => s.replace(/[\s?？.。!！,，…]+$/u, '') || s;
 const message = (l: Said) => ({ role: l.who === 'user' ? ('user' as const) : ('assistant' as const), content: l.text });
 
-export async function decide(client: OpenAI, said: Said[], latest: string, signal?: AbortSignal): Promise<Verdict> {
+export async function decide(client: OpenAI, said: Said[], latest: string, settled = false, signal?: AbortSignal): Promise<Verdict> {
   const words = { role: 'user' as const, content: bare(latest) };
   const ask = async (input: OpenAI.Decisions.DecisionCreateParams['input'], question: typeof FINISHED | typeof KIND) =>
     (await client.decisions.create({ model: 'gpt-6-luna', input, questions: [question] }, { signal })).answers[0];
 
-  const before = said.at(-1);
-  const first = await ask([...(before?.who === 'unruled' ? [message(before)] : []), words], FINISHED);
-  if (first?.type !== 'predicate' || first.probability < LIMIT.finished) return { turn: 'wait', go: false };
+  const first = await ask([...said.slice(-4).map(message), words], FINISHED);
+  if (first?.type !== 'predicate' || first.probability < (settled ? LIMIT.settled : LIMIT.finished)) return { turn: 'wait', go: false };
 
   const second = await ask([{ role: 'developer', content: RULES }, ...said.slice(-12).map(message), words], KIND);
   if (second?.type !== 'choice') return { turn: 'quiet', go: false }; // 拒答当作拿不准

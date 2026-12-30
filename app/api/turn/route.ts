@@ -4,6 +4,7 @@ import { decide } from '@/lib/ai/turn';
 
 // 只有 Live 模式用：听到一句话之后，先判断说完没，说完了再判断要不要回。
 // POST {"said": [...], "latest": "..."} → {"turn": "wait"} 没说完 | "quiet" 不用回 | "reply" 要回
+// 等了几秒没有下半句，再带上 "settled": true 问一次，「说完没」就放宽
 // 还有 "go": true 表示这句话是「嗯」「继续」一类，它正讲着的话就接着讲
 
 export const maxDuration = 15;
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   const latest = typeof body?.latest === 'string' ? body.latest.trim().slice(0, 2000) : '';
   if (!latest) return fail(400, 'bad-request');
   try {
-    const verdict = await decide(new OpenAI({ timeout: 5000, maxRetries: 1 }), readSaid(body.said), latest, request.signal);
+    const verdict = await decide(new OpenAI({ timeout: 5000, maxRetries: 1 }), readSaid(body.said), latest, body.settled === true, request.signal);
     return Response.json(verdict);
   } catch (e) {
     if (request.signal.aborted) return new Response(null, { status: 499 });
