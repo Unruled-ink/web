@@ -122,26 +122,31 @@ function Pad() {
   );
 }
 
-// 部署时设置 NEXT_PUBLIC_WAITLIST_URL，接收 POST {"email": "..."}，返回 2xx 即成功。
-const ENDPOINT = process.env.NEXT_PUBLIC_WAITLIST_URL;
+const AGAIN = 'That didn’t go through. Your email is still here, so try once more.';
+const TROUBLE: Record<number, string> = {
+  400: 'That doesn’t look like an email address. Check it and try again.',
+  503: 'Sign-ups aren’t open yet, so nothing was saved. Check back soon.',
+};
 
 function Form() {
   const [note, setNote] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const email = new FormData(e.currentTarget).get('email');
-    if (!ENDPOINT) return setNote('Sign-ups aren’t open yet, so nothing was sent. Check back soon.');
+    const { email, leave_empty } = Object.fromEntries(new FormData(e.currentTarget));
     setState('busy');
     setNote('Sending…');
     try {
-      const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) });
-      if (!res.ok) throw new Error(String(res.status));
+      const res = await fetch('/api/waitlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, leave_empty }) });
+      if (!res.ok) {
+        setState('idle');
+        return setNote(TROUBLE[res.status] ?? AGAIN);
+      }
       setState('done');
       setNote('You’re on the list. We’ll write when there’s something to try.');
     } catch {
       setState('idle');
-      setNote('That didn’t go through. Your email is still here, so try once more.');
+      setNote(AGAIN);
     }
   };
   return (
@@ -149,7 +154,8 @@ function Form() {
       {state !== 'done' && (
         <form onSubmit={submit}>
           <label className="sr" htmlFor="email">Email</label>
-          <input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+          <input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" maxLength={254} required />
+          <input className="sr" name="leave_empty" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" />
           <button className="btn" disabled={state === 'busy'}>Join the beta</button>
         </form>
       )}
@@ -170,7 +176,7 @@ export function Join() {
       <footer>
         <Logo />
         <nav aria-label="Footer"><a href="#recap">Recaps</a><a href="#ask">Asking</a><a href="#rewind">Rewind</a><a href="#faq">Questions</a></nav>
-        <span>© 2026 Unruled. The sessions shown here are examples.</span>
+        <span>© 2026 Unruled</span>
       </footer>
     </section>
   );

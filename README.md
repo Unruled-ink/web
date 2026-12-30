@@ -29,4 +29,12 @@ pnpm build && pnpm start
 
 ## 报名表单
 
-设置环境变量 `NEXT_PUBLIC_WAITLIST_URL` 后，表单会向它 `POST {"email": "..."}`，返回 2xx 算成功。没设置时，页面会如实提示报名还没开放，不会假装成功。
+表单发到 `app/api/waitlist/route.ts`，邮箱存进 Neon 的 `waitlist` 表（`email`、`created_at`），表会在第一个人报名时自动建好，同一个邮箱只存一次。
+
+在 Vercel 项目的 Storage 里连上 Neon，`DATABASE_URL` 会自动写入，重新部署后生效。没有这个变量时，页面会如实提示报名还没开放。
+
+看名单：在 Neon 的 SQL Editor 里运行
+
+```sql
+select email, created_at from waitlist order by created_at desc;
+```

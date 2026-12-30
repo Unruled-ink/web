@@ -36,7 +36,7 @@ a { color: inherit; }
 b { font-weight: 600; }
 .num { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2.5px solid var(--ai); outline-offset: 3px; border-radius: 8px; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sr { position: absolute; padding: 0; border: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .t-ink { fill: var(--ink); }
 .t-ai { fill: var(--ai); }
@@ -448,7 +448,7 @@ figcaption { padding-top: 8px; text-align: center; font-size: 14px; color: var(-
 .join h2 { font-size: clamp(46px, 7vw, 108px); line-height: 0.98; }
 .join form { display: flex; gap: 8px; max-width: 480px; margin: 34px auto 0; padding: 6px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgb(20 28 44 / 0.08), 0 12px 30px -14px rgb(20 28 44 / 0.3); }
 .join form:focus-within { box-shadow: 0 0 0 2.5px var(--ink); }
-.join input { flex: 1; min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 17px; outline: none; }
+.join input:not(.sr) { flex: 1; min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 17px; outline: none; }
 .join input::placeholder { color: #7c828c; }
 .btn:disabled { opacity: 0.5; }
 .form-note { margin-top: 15px; font-size: 15px; color: var(--dim); }
@@ -510,6 +510,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
   .pad-screen { height: 128vw; max-height: 620px; border-radius: 24px; }
   .pad .barrels { gap: 6px; }
   footer nav { flex: 1 0 100%; order: 1; }
+  footer span { margin-left: auto; }
 }
 @media (max-width: 460px) { .details ul { grid-template-columns: 1fr; } }
 @media (max-width: 960px) { .facts { font-size: 0; } }
