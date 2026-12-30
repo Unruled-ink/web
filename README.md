@@ -1,0 +1,30 @@
+# Unruled 官网
+
+Next.js 16（App Router）+ React 19 + TypeScript。没有 UI 库，也没有图片素材：画面、手写字和图标都由 `lib/ink.ts` 现场画出来。
+
+```sh
+pnpm install
+pnpm dev        # http://localhost:3000
+pnpm build && pnpm start
+```
+
+## 改内容去哪里
+
+| 想改什么 | 文件 |
+| --- | --- |
+| 首屏和滚动章节的文案、节奏、取景 | `components/Story.tsx` 顶部的 `CHAPTERS` |
+| 演示速度、放完停多久再进下一章 | `components/Story.tsx` 的 `PACE`、`DWELL` |
+| 三句大标题的字体 | `app/globals.css` 里 `h1, .faq h2, .join h2` 那一条 |
+| 会话里说的话和画的顺序 | `lib/session.ts` |
+| 总结（三场会话，摘要、导图、文档共用一份数据） | `lib/recaps.ts` |
+| 提问卡片 | `components/Asks.tsx` 的 `CARDS`，画在 `lib/art.ts` 的 `ASK_ART` |
+| 细节、问答 | `components/Details.tsx`、`components/Faq.tsx` |
+| 颜色、字号 | `app/globals.css` 顶部的变量 |
+
+## Logo
+
+字标是一笔写成的 un：黑色的 u 是你写的，橙色接过去写成 n。图标只取橙色那一笔，用白色放在黑底上。网页里用 `components/Logo.tsx`，SVG 文件在 `public/brand/`（字标、深色底字标、单色字标、图形标、应用图标）。
+
+## 报名表单
+
+设置环境变量 `NEXT_PUBLIC_WAITLIST_URL` 后，表单会向它 `POST {"email": "..."}`，返回 2xx 算成功。没设置时，页面会如实提示报名还没开放，不会假装成功。
