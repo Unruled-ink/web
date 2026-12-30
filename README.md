@@ -43,8 +43,8 @@ select email, created_at from waitlist order by created_at desc;
 
 | 接口 | 做什么 | 用到 |
 | --- | --- | --- |
-| `app/api/ask` | 看着白板回答，一行一个 JSON 边想边发 | Claude Opus 5.6 |
-| `app/api/turn` | Live 模式里判断该不该开口，拿不准就不出声 | Claude Haiku 5.5 |
+| `app/api/ask` | 看着白板回答，一行一个 JSON 边想边发 | `gpt-6.1-terra` |
+| `app/api/turn` | Live 模式里先判断说完没，说完了再判断要不要回 | Decisions API（`gpt-6-luna`） |
 | `app/api/voice` | 发一次性通行证，应用拿着它直接连 ElevenLabs | ElevenLabs |
 
-需要三个环境变量：`UNRULED_ACCESS`（自己定的访问码，逗号分隔）、`ANTHROPIC_API_KEY`、`ELEVENLABS_API_KEY`。没设置时接口返回 503，不会产生费用。访问码只适合自己和少数人试用，公开发布前要换成 App Attest。
+需要三个环境变量：`UNRULED_ACCESS`（自己定的访问码，逗号分隔）、`OPENAI_API_KEY`、`ELEVENLABS_API_KEY`。没设置时接口返回 503，不会产生费用。访问码只适合自己和少数人试用，公开发布前要换成 App Attest。

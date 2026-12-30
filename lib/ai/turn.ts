@@ -1,0 +1,51 @@
+import type OpenAI from 'openai';
+import type { Said } from './gate';
+
+// Live 模式里听到一句话之后怎么办。用 OpenAI 的 Decisions API，它直接给概率，不生成文字。分两步：
+//   1. 说完没？很短的一问。没说完就等下半句
+//   2. 说完了，要不要回？
+
+export type Turn = 'wait' | 'quiet' | 'reply';
+
+const FINISHED = {
+  type: 'predicate' as const,
+  name: 'finished',
+  instructions: `Speech transcript, closing punctuation removed. Has the speaker finished what they were saying in the last message? False when it breaks off and more words must follow, as in "and then", "so if we", "because the", "然后", "如果这样的话", "就是那个". True for anything that stands on its own, however short: "why", "ok", "then what", "然后呢", "为什么".`,
+};
+
+const RULES = `A person sketches on a whiteboard and thinks out loud. Unruled is a voice partner that can see the board, talk and draw. User messages are what the person said, transcribed automatically; assistant messages are what Unruled said. Judge only the last user message; earlier ones are context.`;
+const KIND = {
+  type: 'choice' as const,
+  name: 'kind',
+  instructions: 'What is the person doing with their last message?',
+  choices: [
+    { value: 'asking', description: 'Asking a question they want answered, or asking for something to be explained, checked, summarised, drawn or changed. Includes short ones such as "why" or "then what", and saying they are stuck.' },
+    { value: 'answering', description: 'Answering a question that Unruled asked in the message just before.' },
+    { value: 'narrating', description: 'Describing what they draw, stating a fact, or thinking out loud, including a question they answer themselves in the same breath.' },
+    { value: 'acknowledging', description: 'Only reacting to what Unruled said: ok, right, thanks, got it.' },
+    { value: 'elsewhere', description: 'Talking to somebody else, or about something that is not on the board, such as a lost pen, a phone call or the weather.' },
+  ],
+};
+const WANTS = ['asking', 'answering'];
+
+/** 用一百多句中英文实测定的。第一步放得松，漏过去的半句还有第二步拦；第二步收得紧，插嘴比慢一拍更糟 */
+const LIMIT = { finished: 0.15, reply: 0.6 };
+
+/** 听写会给没说完的话也加上问号或句号，所以去掉结尾的标点再判断 */
+const bare = (s: string) => s.replace(/[\s?？.。!！,，…]+$/u, '') || s;
+const message = (l: Said) => ({ role: l.who === 'user' ? ('user' as const) : ('assistant' as const), content: l.text });
+
+export async function decide(client: OpenAI, said: Said[], latest: string, signal?: AbortSignal): Promise<Turn> {
+  const words = { role: 'user' as const, content: bare(latest) };
+  const ask = async (input: OpenAI.Decisions.DecisionCreateParams['input'], question: typeof FINISHED | typeof KIND) =>
+    (await client.decisions.create({ model: 'gpt-6-luna', input, questions: [question] }, { signal })).answers[0];
+
+  const before = said.at(-1);
+  const first = await ask([...(before?.who === 'unruled' ? [message(before)] : []), words], FINISHED);
+  if (first?.type !== 'predicate' || first.probability < LIMIT.finished) return 'wait';
+
+  const second = await ask([{ role: 'developer', content: RULES }, ...said.slice(-12).map(message), words], KIND);
+  if (second?.type !== 'choice') return 'quiet'; // 拒答当作拿不准
+  const wants = second.probabilities.filter((p) => WANTS.includes(String(p.value))).reduce((sum, p) => sum + p.probability, 0);
+  return wants >= LIMIT.reply ? 'reply' : 'quiet';
+}
