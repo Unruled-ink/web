@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Asks } from '@/components/Asks';
 import { Details } from '@/components/Details';
 import { Faq } from '@/components/Faq';
@@ -7,6 +8,8 @@ import { Quiet } from '@/components/Quiet';
 import { Recaps } from '@/components/Recaps';
 import { Rewind } from '@/components/Rewind';
 import { Story } from '@/components/Story';
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default function Page() {
   return (

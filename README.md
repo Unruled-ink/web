@@ -19,6 +19,8 @@ pnpm build && pnpm start
 | 总结（三场会话，摘要、导图、文档共用一份数据） | `lib/recaps.ts` |
 | 提问卡片 | `components/Asks.tsx` 的 `CARDS`，画在 `lib/art.ts` 的 `ASK_ART` |
 | 细节、问答 | `components/Details.tsx`、`components/Faq.tsx` |
+| 分享链接时的大图 | `app/opengraph-image.png`（2400×1260，直接替换）和旁边的 `.alt.txt` |
+| 分享用的标题和描述、正式网址 | `app/layout.tsx`、`lib/site.ts` |
 | 颜色、字号 | `app/globals.css` 顶部的变量 |
 
 ## Logo
