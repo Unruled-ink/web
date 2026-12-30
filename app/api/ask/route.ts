@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { answer } from '@/lib/ai/answer';
+import { effortFor } from '@/lib/ai/effort';
 import { fail, gate, readSaid, why } from '@/lib/ai/gate';
 import { Pieces } from '@/lib/ai/pieces';
 
@@ -30,12 +31,11 @@ export async function POST(request: Request) {
     async start(out) {
       const send = (v: object) => out.enqueue(lines.encode(JSON.stringify(v) + '\n'));
       try {
-        const stream = await answer(
-          new OpenAI({ maxRetries: 1 }),
-          { question, image: b.image, width: size[0], height: size[1], focus, said: readSaid(b.said), language },
-          b.live === true ? 'none' : 'medium', // 对话里等不起，直接答；点了 Ask 的问题想一会儿，画得更准
-          stop.signal,
-        );
+        const client = new OpenAI({ maxRetries: 1 });
+        const said = readSaid(b.said);
+        // 对话里等不起，直接答；点了 Ask 的先看这个问题值得想多久，看不出来就取中间
+        const effort = b.live === true ? 'none' : await effortFor(client, question, said, stop.signal).then((r) => r.effort, () => 'low' as const);
+        const stream = await answer(client, { question, image: b.image, width: size[0], height: size[1], focus, said, language }, effort, stop.signal);
         const pieces = new Pieces();
         let end = 'cut-off'; // 没等到结束事件就断了
         for await (const e of stream) {

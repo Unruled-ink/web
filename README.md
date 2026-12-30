@@ -43,7 +43,7 @@ select email, created_at from waitlist order by created_at desc;
 
 | 接口 | 做什么 | 用到 |
 | --- | --- | --- |
-| `app/api/ask` | 看着白板回答，一行一个 JSON 边想边发 | `gpt-6.1-terra` |
+| `app/api/ask` | 先判断问题值得想多久，再看着白板回答，一行一个 JSON 边想边发 | `gpt-6.1-terra`，档位由 Decisions API 选 |
 | `app/api/turn` | Live 模式里先判断说完没，说完了再判断要不要回 | Decisions API（`gpt-6-luna`） |
 | `app/api/voice` | 发一次性通行证，应用拿着它直接连 ElevenLabs | ElevenLabs |
 
