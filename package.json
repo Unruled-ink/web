@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/mona-sans": "^6.0.1",
     "@fontsource/faculty-glyphic": "^6.0.0",
     "@neondatabase/serverless": "^1.2.2",
