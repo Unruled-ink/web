@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { answer } from '@/lib/ai/answer';
+import { answer, type Plotted } from '@/lib/ai/answer';
 import { effortFor } from '@/lib/ai/effort';
 import { fail, gate, readSaid, why } from '@/lib/ai/gate';
 import { Pieces } from '@/lib/ai/pieces';
@@ -21,7 +21,12 @@ export async function POST(request: Request) {
   const size = [b?.width, b?.height];
   if (!question || !size.every((v) => Number.isFinite(v) && v > 0 && v <= 2000)) return fail(400, 'bad-request');
   if (typeof b.image !== 'string' || b.image.length > 4_000_000 || !JPEG.test(b.image)) return fail(400, 'bad-image');
-  const focus = Array.isArray(b.focus) && b.focus.length === 4 && b.focus.every(Number.isFinite) ? b.focus.map(Math.round) : null;
+  const numbers = (v: unknown): v is number[] => Array.isArray(v) && v.length === 4 && v.every(Number.isFinite);
+  const focus = numbers(b.focus) ? b.focus.map(Math.round) : null;
+  const graphs: Plotted[] = (Array.isArray(b.graphs) ? b.graphs : [])
+    .filter((g: Plotted) => typeof g?.graph === 'string' && /^[\w-]{1,20}$/.test(g.graph) && numbers(g.area) && numbers(g.range))
+    .slice(-12)
+    .map(({ graph, area, range }: Plotted) => ({ graph, area: area.map(Math.round), range: range.map((v) => Number(v.toPrecision(6))) }));
   const language = typeof b.language === 'string' && /^[A-Za-z0-9-]{2,20}$/.test(b.language) ? b.language : 'en';
 
   const lines = new TextEncoder();
@@ -35,7 +40,7 @@ export async function POST(request: Request) {
         const said = readSaid(b.said);
         // 对话里等不起，直接答；点了 Ask 的先看这个问题值得想多久，看不出来就取中间
         const effort = b.live === true ? 'none' : await effortFor(client, question, said, stop.signal).then((r) => r.effort, () => 'low' as const);
-        const stream = await answer(client, { question, image: b.image, width: size[0], height: size[1], focus, said, language }, effort, stop.signal);
+        const stream = await answer(client, { question, image: b.image, width: size[0], height: size[1], focus, graphs, said, language }, effort, stop.signal);
         const pieces = new Pieces();
         let end = 'cut-off'; // 没等到结束事件就断了
         for await (const e of stream) {
