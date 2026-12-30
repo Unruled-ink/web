@@ -4,8 +4,10 @@ import type { Said } from './gate';
 // Live 模式里听到一句话之后怎么办。用 OpenAI 的 Decisions API，它直接给概率，不生成文字。分两步：
 //   1. 说完没？很短的一问。没说完就等下半句
 //   2. 说完了，要不要回？
+// 另外告诉应用：这句话是不是在让它接着讲。它讲到一半时听到「嗯」「继续」，应该往下讲，不是重新回答
 
 export type Turn = 'wait' | 'quiet' | 'reply';
+export type Verdict = { turn: Turn; go: boolean };
 
 const FINISHED = {
   type: 'predicate' as const,
@@ -20,14 +22,15 @@ const KIND = {
   instructions: 'What is the person doing with their last message?',
   choices: [
     { value: 'asking', description: 'Asking a question they want answered, or asking for something to be explained, checked, summarised, drawn or changed. Includes short ones such as "why" or "then what", and saying they are stuck.' },
-    { value: 'handing over', description: 'Telling Unruled itself to speak or continue, as in "go ahead", "your turn", "你说吧", "继续说", or checking that it is there, as in "hello?", "喂？". Not when the person moves on themselves, as in "okay, moving on" or "next".' },
+    { value: 'handing over', description: 'Telling Unruled itself to speak, or to carry on with what it was saying, as in "go ahead", "go on", "your turn", "你说吧", "继续", "往下讲", or checking that it is there, as in "hello?", "喂？". Not when the person moves on themselves, as in "okay, moving on" or "next".' },
+    { value: 'stopping', description: 'Telling Unruled to stop talking, wait, or drop the subject, as in "stop", "that is enough", "never mind", "别讲了", "算了". Not when a question follows.' },
     { value: 'answering', description: 'Answering a question that Unruled asked in the message just before.' },
     { value: 'narrating', description: 'Describing what they draw, stating a fact, or thinking out loud, including a question they answer themselves in the same breath.' },
     { value: 'acknowledging', description: 'Only reacting to what Unruled said: ok, right, thanks, got it.' },
     { value: 'elsewhere', description: 'Talking to somebody else, or about something that is not on the board, such as a lost pen, a phone call or the weather.' },
   ],
 };
-const WANTS = ['asking', 'handing over', 'answering'];
+const WANTS = ['asking', 'handing over', 'answering'], GO = ['handing over', 'acknowledging'];
 
 /** 用一百多句中英文实测定的。第一步放得松，漏过去的半句还有第二步拦；第二步收得紧，插嘴比慢一拍更糟 */
 const LIMIT = { finished: 0.15, reply: 0.6 };
@@ -36,17 +39,17 @@ const LIMIT = { finished: 0.15, reply: 0.6 };
 const bare = (s: string) => s.replace(/[\s?？.。!！,，…]+$/u, '') || s;
 const message = (l: Said) => ({ role: l.who === 'user' ? ('user' as const) : ('assistant' as const), content: l.text });
 
-export async function decide(client: OpenAI, said: Said[], latest: string, signal?: AbortSignal): Promise<Turn> {
+export async function decide(client: OpenAI, said: Said[], latest: string, signal?: AbortSignal): Promise<Verdict> {
   const words = { role: 'user' as const, content: bare(latest) };
   const ask = async (input: OpenAI.Decisions.DecisionCreateParams['input'], question: typeof FINISHED | typeof KIND) =>
     (await client.decisions.create({ model: 'gpt-6-luna', input, questions: [question] }, { signal })).answers[0];
 
   const before = said.at(-1);
   const first = await ask([...(before?.who === 'unruled' ? [message(before)] : []), words], FINISHED);
-  if (first?.type !== 'predicate' || first.probability < LIMIT.finished) return 'wait';
+  if (first?.type !== 'predicate' || first.probability < LIMIT.finished) return { turn: 'wait', go: false };
 
   const second = await ask([{ role: 'developer', content: RULES }, ...said.slice(-12).map(message), words], KIND);
-  if (second?.type !== 'choice') return 'quiet'; // 拒答当作拿不准
-  const wants = second.probabilities.filter((p) => WANTS.includes(String(p.value))).reduce((sum, p) => sum + p.probability, 0);
-  return wants >= LIMIT.reply ? 'reply' : 'quiet';
+  if (second?.type !== 'choice') return { turn: 'quiet', go: false }; // 拒答当作拿不准
+  const chance = (kinds: string[]) => second.probabilities.filter((p) => kinds.includes(String(p.value))).reduce((sum, p) => sum + p.probability, 0);
+  return { turn: chance(WANTS) >= LIMIT.reply ? 'reply' : 'quiet', go: chance(GO) >= LIMIT.reply };
 }

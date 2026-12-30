@@ -5,8 +5,9 @@ import { fail, gate, readSaid, why } from '@/lib/ai/gate';
 import { Pieces } from '@/lib/ai/pieces';
 
 // 看着白板回答一个问题。一行一个 JSON，边想边发：
-//   {"say": "..."}   要说的话，最先到
-//   {"ink": {...}}   画在板上的一样东西，坐标和收到的图一致
+//   {"say": "..."}    这一步要说的话。每来一个 say 就是新的一步，一步接一步放完
+//   {"place": {...}}  这一步画在哪一块，动笔前先到。fresh 表示是新画的，不是在原有的东西上标注
+//   {"ink": {...}}    画在板上的一样东西，坐标和收到的图一致，可以超出图的右边和下边
 //   {"done": true} 或 {"error": "..."}  最后一行
 
 export const maxDuration = 60;
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
     .filter((g: Plotted) => typeof g?.graph === 'string' && /^[\w-]{1,20}$/.test(g.graph) && numbers(g.area) && numbers(g.range))
     .slice(-12)
     .map(({ graph, area, range }: Plotted) => ({ graph, area: area.map(Math.round), range: range.map((v) => Number(v.toPrecision(6))) }));
+  const room: number[][] = (Array.isArray(b.room) ? b.room : []).filter(numbers).slice(0, 6).map((r: number[]) => r.map(Math.round));
   const language = typeof b.language === 'string' && /^[A-Za-z0-9-]{2,20}$/.test(b.language) ? b.language : 'en';
 
   const lines = new TextEncoder();
@@ -40,7 +42,7 @@ export async function POST(request: Request) {
         const said = readSaid(b.said);
         // 对话里等不起，直接答；点了 Ask 的先看这个问题值得想多久，看不出来就取中间
         const effort = b.live === true ? 'none' : await effortFor(client, question, said, stop.signal).then((r) => r.effort, () => 'low' as const);
-        const stream = await answer(client, { question, image: b.image, width: size[0], height: size[1], focus, graphs, said, language }, effort, stop.signal);
+        const stream = await answer(client, { question, image: b.image, width: size[0], height: size[1], focus, graphs, room, said, language }, effort, stop.signal);
         const pieces = new Pieces();
         let end = 'cut-off'; // 没等到结束事件就断了
         for await (const e of stream) {
