@@ -20,13 +20,14 @@ const KIND = {
   instructions: 'What is the person doing with their last message?',
   choices: [
     { value: 'asking', description: 'Asking a question they want answered, or asking for something to be explained, checked, summarised, drawn or changed. Includes short ones such as "why" or "then what", and saying they are stuck.' },
+    { value: 'handing over', description: 'Telling Unruled itself to speak or continue, as in "go ahead", "your turn", "你说吧", "继续说", or checking that it is there, as in "hello?", "喂？". Not when the person moves on themselves, as in "okay, moving on" or "next".' },
     { value: 'answering', description: 'Answering a question that Unruled asked in the message just before.' },
     { value: 'narrating', description: 'Describing what they draw, stating a fact, or thinking out loud, including a question they answer themselves in the same breath.' },
     { value: 'acknowledging', description: 'Only reacting to what Unruled said: ok, right, thanks, got it.' },
     { value: 'elsewhere', description: 'Talking to somebody else, or about something that is not on the board, such as a lost pen, a phone call or the weather.' },
   ],
 };
-const WANTS = ['asking', 'answering'];
+const WANTS = ['asking', 'handing over', 'answering'];
 
 /** 用一百多句中英文实测定的。第一步放得松，漏过去的半句还有第二步拦；第二步收得紧，插嘴比慢一拍更糟 */
 const LIMIT = { finished: 0.15, reply: 0.6 };
