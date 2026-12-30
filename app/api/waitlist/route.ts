@@ -6,6 +6,13 @@ import { neon, NeonDbError } from '@neondatabase/serverless';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/;
 const reply = (status: number, error?: string) => Response.json(error ? { error } : { ok: true }, { status });
 
+/** 写进日志的原因。报错里可能带着整条连接串，先抹掉 */
+function reason(e: unknown) {
+  if (!(e instanceof Error)) return 'unknown';
+  const code = e instanceof NeonDbError && e.code ? `${e.code} ` : '';
+  return code + e.message.replace(/\S*:\/\/\S*/g, '[url]').slice(0, 300);
+}
+
 async function save(url: string, email: string) {
   const sql = neon(url);
   // 重复报名不报错，也不告诉对方这个邮箱是否已经在名单里
@@ -19,7 +26,9 @@ async function save(url: string, email: string) {
       id bigint generated always as identity primary key,
       email text not null unique,
       created_at timestamptz not null default now()
-    )`.catch(() => {});
+    )`.catch((e) => {
+      if (!['42P07', '23505'].includes(e?.code)) throw e; // 别人刚好先建了
+    });
     await add();
   }
 }
@@ -39,7 +48,7 @@ export async function POST(request: Request) {
     await save(url, email);
     return reply(200);
   } catch (e) {
-    console.error('waitlist: could not save', e instanceof NeonDbError ? e.code : e instanceof Error ? e.name : 'unknown');
+    console.error('waitlist: could not save |', reason(e));
     return reply(500, 'not-saved');
   }
 }
