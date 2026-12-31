@@ -11,7 +11,7 @@ export const maxDuration = 15;
 
 export async function POST(request: Request) {
   const closed = gate(request, 'OPENAI_API_KEY');
-  if (closed) return closed;
+  if (closed instanceof Response) return closed;
   const body = await request.json().catch(() => null);
   const latest = typeof body?.latest === 'string' ? body.latest.trim().slice(0, 2000) : '';
   if (!latest) return fail(400, 'bad-request');

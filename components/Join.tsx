@@ -175,7 +175,7 @@ export function Join() {
       <Pad />
       <footer>
         <Logo />
-        <nav aria-label="Footer"><a href="#recap">Recaps</a><a href="#ask">Asking</a><a href="#rewind">Rewind</a><a href="#faq">Questions</a></nav>
+        <nav aria-label="Footer"><a href="#recap">Recaps</a><a href="#ask">Asking</a><a href="#rewind">Rewind</a><a href="#faq">Questions</a><a href="/privacy">Privacy</a></nav>
         <span>© 2026 Unruled</span>
       </footer>
     </section>

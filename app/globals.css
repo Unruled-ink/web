@@ -514,3 +514,15 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
 }
 @media (max-width: 460px) { .details ul { grid-template-columns: 1fr; } }
 @media (max-width: 960px) { .facts { font-size: 0; } }
+
+/* ---------------- 隐私页 ---------------- */
+.policy { max-width: 1000px; margin: 0 auto; padding: 32px 24px 96px; }
+.policy .mark { display: block; width: 112px; }
+.policy h1 { font-size: clamp(52px, 7vw, 84px); margin: clamp(56px, 10vw, 112px) 0 clamp(32px, 5vw, 56px); }
+.policy section { display: grid; grid-template-columns: 1fr 2fr; gap: 12px 40px; padding: 28px 0; border-top: 1px solid var(--line); }
+.policy h2 { font-size: 20px; letter-spacing: -0.015em; line-height: 1.35; }
+.policy section p { max-width: 60ch; }
+.policy section p + p { margin-top: 14px; }
+.policy section a { text-underline-offset: 3px; text-decoration-color: var(--faint); }
+.policy .when { padding-top: 28px; border-top: 1px solid var(--line); color: var(--dim); font-size: 15px; }
+@media (max-width: 700px) { .policy section { grid-template-columns: 1fr; } }

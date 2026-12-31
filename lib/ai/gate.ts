@@ -1,16 +1,22 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { whose } from '../shop/wallet';
 
-// iPad 应用用的三个接口共用这道门。访问码写在 UNRULED_ACCESS 里，多个用逗号隔开。
-// 没设置访问码或缺密钥时一律 503，不会有人不经允许花掉额度。
+// iPad 应用用的三个接口共用这道门。两种人能进来：
+//   买过东西的，带着 /api/account 发的通行证，用多少记到自己的钱包上；
+//   内测的，带着 UNRULED_ACCESS 里的访问码（多个用逗号隔开），不计数。
+// 两样都没设置，或缺密钥时一律 503，不会有人不经允许花掉额度。
 
 export const fail = (status: number, error: string) => Response.json({ error }, { status });
 const hash = (s: string) => createHash('sha256').update(s).digest();
 
-export function gate(request: Request, needs: string): Response | null {
+/** wallet 为空的是内测，不计数 */
+export function gate(request: Request, needs: string): Response | { wallet: string | null } {
   const codes = (process.env.UNRULED_ACCESS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  if (!codes.length || !process.env[needs]) return fail(503, 'not-open');
-  const given = hash((request.headers.get('authorization') ?? '').replace(/^Bearer /, ''));
-  return codes.some((c) => timingSafeEqual(hash(c), given)) ? null : fail(401, 'no-access');
+  if ((!codes.length && !process.env.DATABASE_URL) || !process.env[needs]) return fail(503, 'not-open');
+  const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, ''), wallet = whose(token);
+  if (wallet) return { wallet };
+  const given = hash(token);
+  return codes.some((c) => timingSafeEqual(hash(c), given)) ? { wallet: null } : fail(401, 'no-access');
 }
 
 export type Said = { at: number; who: 'user' | 'unruled'; text: string };
