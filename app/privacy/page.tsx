@@ -21,7 +21,7 @@ const PARTS: [string, React.ReactNode][] = [
     <p>It passes through our server on the way. We don’t keep it there, and we ask OpenAI not to store it for us. OpenAI may still hold it for a short time to check for abuse.</p>
   </>],
   ['Cloud voice', <>
-    <p>With cloud voice, sound from the microphone goes straight from your iPad to ElevenLabs to be turned into text, and answers go there to be read out loud. A question you ask out loud always goes this way.</p>
+    <p>With cloud voice, sound from the microphone goes straight from your iPad to Inworld to be turned into text, and the words of an answer go there to be read out loud. A question you ask out loud always goes this way.</p>
     <p>Without it, the rest is done by your iPad and the sound doesn’t leave it.</p>
   </>],
   ['Buying', <>
@@ -30,7 +30,7 @@ const PARTS: [string, React.ReactNode][] = [
   </>],
   ['The waiting list', <p>If you join the list on this site, we keep your email address and the day you joined, and use them only to write to you about Unruled.</p>],
   ['Who helps us', <p>
-    <a href="https://openai.com/policies/privacy-policy">OpenAI</a> writes the answers, <a href="https://elevenlabs.io/privacy-policy">ElevenLabs</a> listens and speaks, <a href="https://vercel.com/legal/privacy-policy">Vercel</a> runs our server, and <a href="https://neon.com/privacy-policy">Neon</a> holds the waiting list and what’s left on each plan. We don’t sell anything about you, and there are no ads or trackers.
+    <a href="https://openai.com/policies/privacy-policy">OpenAI</a> writes the answers, <a href="https://inworld.ai/privacy">Inworld</a> listens and speaks, <a href="https://vercel.com/legal/privacy-policy">Vercel</a> runs our server, and <a href="https://neon.com/privacy-policy">Neon</a> holds the waiting list and what’s left on each plan. We don’t sell anything about you, and there are no ads or trackers.
   </p>],
 ];
 
@@ -46,7 +46,7 @@ export default function Privacy() {
         </section>
       ))}
       {CONTACT && <section><h2>Ask us</h2><div><p>To have something deleted, or to ask about any of this, write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p></div></section>}
-      <p className="when">December 30, 2026</p>
+      <p className="when">December 31, 2026</p>
     </main>
   );
 }
