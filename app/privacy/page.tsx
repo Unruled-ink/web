@@ -26,7 +26,7 @@ const PARTS: [string, React.ReactNode][] = [
   </>],
   ['Buying', <>
     <p>Apple takes the payment. We don’t learn your name, your email or your card. There’s no account to make.</p>
-    <p>We keep Apple’s number for the purchase, the plan you’re on, and how many answers and hours you’ve used, so that we know what’s left.</p>
+    <p>We keep Apple’s number for the purchase, the plan you’re on, and how many credits and hours you’ve used, so that we know what’s left.</p>
   </>],
   ['The waiting list', <p>If you join the list on this site, we keep your email address and the day you joined, and use them only to write to you about Unruled.</p>],
   ['Who helps us', <p>

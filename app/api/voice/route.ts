@@ -44,11 +44,11 @@ export async function POST(request: Request) {
         const s = Math.round(Number(body.seconds));
         if (!(s > 0 && s <= 3600)) return fail(400, 'bad-request');
         const paid = await take(who.wallet, 'voice', s, true);
-        return paid ? Response.json({ left: { plan: paid.plan, until: paid.until, month: paid.month, answers: paid.answers, voice: paid.voice } }, { headers: { 'cache-control': 'no-store' } }) : fail(401, 'no-access');
+        return paid ? Response.json({ left: { plan: paid.plan, until: paid.until, month: paid.month, credits: paid.credits, voice: paid.voice } }, { headers: { 'cache-control': 'no-store' } }) : fail(401, 'no-access');
       }
       const now = await look(who.wallet);
       if (!now) return fail(401, 'no-access');
-      if (now.voice.left <= 0 && !(body?.use === 'listen' && body.question === true && now.answers.left > 0)) return fail(402, 'spent');
+      if (now.voice.left <= 0 && !(body?.use === 'listen' && body.question === true && now.credits.left > 0)) return fail(402, 'spent');
     } catch (e) {
       console.error('voice: no ledger |', why(e));
       return fail(503, 'ledger-down');

@@ -51,6 +51,6 @@ select email, created_at from waitlist order by created_at desc;
 
 需要的环境变量：`OPENAI_API_KEY`、`INWORLD_API_KEY`、`DATABASE_URL`，还有旧内测版在用时的 `ELEVENLABS_API_KEY`，内测再加 `UNRULED_ACCESS`（自己定的访问码，逗号分隔）。缺了就返回 503，不会产生费用。
 
-**账本**在 `lib/shop/`。没有账号：应用交上 Apple 签过名的购买凭据，`apple.ts` 一路验到 Apple Root CA - G3，`wallet.ts` 记到钱包里（`wallets` 和 `receipts` 两张表，第一次用时自动建）。同一笔只入一次账，退了款会扣回来。一次回答开始时扣，没答成就放回去；难题用 Sol，成本是平常的三倍多，算两次，只剩一次时改用平常的模型；云端语音由应用按钟表报秒数。套餐和加购的数量在 `goods.ts`，要和应用里的 `Plan.swift` 一致。带访问码的不计数。
+**账本**在 `lib/shop/`。没有账号：应用交上 Apple 签过名的购买凭据，`apple.ts` 一路验到 Apple Root CA - G3，`wallet.ts` 记到钱包里（`wallets` 和 `receipts` 两张表，第一次用时自动建）。同一笔只入一次账，退了款会扣回来。AI 的额度叫 credits：一次回答开始时扣，没答成就放回去；扣几个在 `lib/ai/effort.ts` 里定（难题用 Sol，成本是平常的三倍多，扣得多，不够时改用平常的模型），界面上不说具体几个，以后好改；云端语音由应用按钟表报秒数。套餐和加购的数量在 `goods.ts`，要和应用里的 `Plan.swift` 一致。带访问码的不计数。
 
 `/privacy` 写的是数据去了哪里。换供应商或多存了什么，要跟着改。

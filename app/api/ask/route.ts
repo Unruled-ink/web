@@ -6,12 +6,12 @@ import { Pieces } from '@/lib/ai/pieces';
 import { giveBack, take } from '@/lib/shop/wallet';
 
 // 看着白板回答一个问题。一行一个 JSON，边想边发：
-//   {"cost": 1}      这次算几次回答，难题算两次。总是第一行
+//   {"cost": 1}      这次用几个 credits，难题用得多。总是第一行
 //   {"say": "..."}    这一步要说的话。每来一个 say 就是新的一步，一步接一步放完
 //   {"place": {...}}  这一步画在哪一块，动笔前先到。fresh 表示是新画的，不是在原有的东西上标注
 //   {"ink": {...}}    画在板上的一样东西，坐标和收到的图一致，可以超出图的右边和下边
 //   {"done": true} 或 {"error": "..."}  最后一行。done 后面带着 left，还剩多少
-// 开始答就先扣掉，没答成再放回去。不够时返回 402；只剩一次又是难题，就用平常的模型答，只算一次
+// 开始答就先扣掉，没答成再放回去。不够时返回 402；够平常的问题、不够难题的，就用平常的模型答
 
 export const maxDuration = 120;
 
@@ -47,10 +47,10 @@ export async function POST(request: Request) {
   let paid: Awaited<ReturnType<typeof take>> = null;
   if (who.wallet) {
     try {
-      paid = await take(who.wallet, 'answers', mind.cost);
-      if (!paid && mind.cost > 1) {
+      paid = await take(who.wallet, 'credits', mind.cost);
+      if (!paid && mind.cost > mindFor(hard, false).cost) {
         mind = mindFor(hard, false);
-        paid = await take(who.wallet, 'answers', mind.cost);
+        paid = await take(who.wallet, 'credits', mind.cost);
       }
     } catch (e) { console.error('ask: no ledger |', why(e)); return fail(503, 'ledger-down'); }
     if (!paid) return fail(402, 'spent');
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
           else if (e.type === 'error') end = e.code ?? 'error';
         }
         if (end !== 'done') console.error('ask: stopped |', end);
-        send(end === 'done' ? { done: true, ...(paid && { left: { plan: paid.plan, until: paid.until, month: paid.month, answers: paid.answers, voice: paid.voice } }) } : { error: end === 'refused' || end === 'content_filter' ? 'refused' : 'model-down' });
+        send(end === 'done' ? { done: true, ...(paid && { left: { plan: paid.plan, until: paid.until, month: paid.month, credits: paid.credits, voice: paid.voice } }) } : { error: end === 'refused' || end === 'content_filter' ? 'refused' : 'model-down' });
       } catch (e) {
         if (!stop.signal.aborted) {
           console.error('ask: failed |', why(e));

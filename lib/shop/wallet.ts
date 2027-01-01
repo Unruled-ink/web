@@ -5,6 +5,7 @@ import { good, PLANS } from './goods';
 
 // 账本。一个钱包记着订的哪一档、这个月用了多少、单买的还剩多少。没有账号，谁手里有 Apple 签过名的购买凭据，钱包就是谁的。
 
+// answers_ 开头的两列记的是 credits，改名之前就建好的表，列名没动
 const TABLES = [
   `create table if not exists wallets (
     id uuid primary key,
@@ -40,17 +41,17 @@ async function run(steps: Step[]): Promise<Row[][]> {
 
 // ---------- 算还剩多少 ----------
 
-const quota = (k: 'answers' | 'hours', by = 1) => `case when until > now() then case plan ${Object.entries(PLANS).map(([n, p]) => `when '${n}' then ${p[k] * by}`).join(' ')} else 0 end else 0 end`;
+const quota = (k: 'credits' | 'hours', by = 1) => `case when until > now() then case plan ${Object.entries(PLANS).map(([n, p]) => `when '${n}' then ${p[k] * by}`).join(' ')} else 0 end else 0 end`;
 /** 用量按月算，年付的也从付款那天起每满一个月重新开始。换了月份，用掉的归零 */
 const NOW = `w as (select *, since + make_interval(months => (extract(year from age(now(), since)) * 12 + extract(month from age(now(), since)))::int) as m from wallets where id = $1 for update),
   p as (select id, plan, until, m, case when month is not distinct from m then answers_used else 0 end as answers_used, case when month is not distinct from m then voice_used else 0 end as voice_used,
-    answers_extra, voice_extra, ${quota('answers')} as answers_quota, ${quota('hours', 3600)} as voice_quota from w)`;
+    answers_extra, voice_extra, ${quota('credits')} as answers_quota, ${quota('hours', 3600)} as voice_quota from w)`;
 
-export type Left = { plan: string | null; until: string | null; month: string | null; answers: { used: number; extra: number; left: number }; voice: { used: number; extra: number; left: number } };
+export type Left = { plan: string | null; until: string | null; month: string | null; credits: { used: number; extra: number; left: number }; voice: { used: number; extra: number; left: number } };
 const left = (r: Row): Left => {
   const pot = (k: string) => { const [used, extra, all] = [`${k}_used`, `${k}_extra`, `${k}_quota`].map((c) => Number(r[c])); return { used, extra, left: Math.max(0, all - used) + extra }; };
   const day = (v: unknown) => (v ? new Date(v as string).toISOString() : null), on = r.until !== null && new Date(r.until as string) > new Date();
-  return { plan: on ? (r.plan as string) : null, until: day(r.until), month: on ? day(r.m) : null, answers: pot('answers'), voice: pot('voice') };
+  return { plan: on ? (r.plan as string) : null, until: day(r.until), month: on ? day(r.m) : null, credits: pot('answers'), voice: pot('voice') };
 };
 const LOOK = `with ${NOW} select * from p`;
 
@@ -60,8 +61,8 @@ export async function look(wallet: string): Promise<Left | null> {
 }
 
 /** 用掉 n。先用套餐里的，再用单买的。不够就返回 null；语音是用完才报的，force 时能扣多少扣多少 */
-export async function take(wallet: string, what: 'answers' | 'voice', n: number, force = false): Promise<(Left & { fromPlan: number }) | null> {
-  const mine = `least($2::int, greatest(0, p.${what}_quota - p.${what}_used))`, other = what === 'answers' ? 'voice' : 'answers';
+export async function take(wallet: string, from: 'credits' | 'voice', n: number, force = false): Promise<(Left & { fromPlan: number }) | null> {
+  const [what, other] = from === 'credits' ? ['answers', 'voice'] : ['voice', 'answers'], mine = `least($2::int, greatest(0, p.${what}_quota - p.${what}_used))`;
   const [[r]] = await run([[
     `with ${NOW}, u as (
       update wallets set month = p.m, ${what}_used = p.${what}_used + ${mine}, ${what}_extra = greatest(0, p.${what}_extra - ($2::int - ${mine})), ${other}_used = p.${other}_used
@@ -73,7 +74,7 @@ export async function take(wallet: string, what: 'answers' | 'voice', n: number,
   return r ? { ...left(r), fromPlan: Number(r.from_plan) } : null;
 }
 
-/** 没答成，原样放回去：n 次里有 fromPlan 次出自套餐，其余是单买的 */
+/** 没答成，原样放回去：n 个里有 fromPlan 个出自套餐，其余是单买的 */
 export async function giveBack(wallet: string, n: number, fromPlan: number) {
   await run([['update wallets set answers_used = greatest(0, answers_used - $2::int), answers_extra = answers_extra + $3::int where id = $1', [wallet, fromPlan, n - fromPlan]]]);
 }
@@ -112,7 +113,7 @@ export async function settle(all: Purchase[], known = false): Promise<string | n
         ['update wallets set plan = $2, product = $3, since = $4::timestamptz, until = $5::timestamptz where id = $1 and (since is null or since <= $4::timestamptz) and exists (select 1 from receipts where id = $6 and wallet = $1)', [id, g.plan, p.product, p.at, p.refunded ?? p.until ?? p.at, k]],
       );
     } else {
-      const [col, n] = 'answers' in g ? ['answers_extra', g.answers] : ['voice_extra', g.seconds];
+      const [col, n] = 'credits' in g ? ['answers_extra', g.credits] : ['voice_extra', g.seconds];
       steps.push(p.refunded
         // 退款比入账先到的，记下来，之后不再入账
         ? [`with old as (update receipts set refunded = true where id = $2 and not refunded returning 1), first as (insert into receipts (id, wallet, product, refunded) values ($2, $1, $4, true) on conflict (id) do nothing) update wallets set ${col} = greatest(0, ${col} - $3::int) where id = $1 and exists (select 1 from old)`, [id, k, n, p.product]]
