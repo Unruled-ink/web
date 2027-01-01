@@ -1,9 +1,8 @@
 import type OpenAI from 'openai';
+import type { Mind } from './answer';
 import { transcript, type Said } from './gate';
 
-// 点了 Ask 之后，这个问题值得想多久。简单的马上答，难的才慢慢想。
-
-export type Effort = 'none' | 'low' | 'medium';
+// 这个问题值得想多久。简单的马上答；要一步步算的换更强的模型，那种算两次回答。
 
 const HARD = {
   type: 'score' as const,
@@ -16,12 +15,25 @@ const HARD = {
   ],
 };
 
-export async function effortFor(client: OpenAI, question: string, said: Said[], signal?: AbortSignal): Promise<{ effort: Effort; score: number }> {
-  const { answers: [a] } = await client.decisions.create(
-    { model: 'gpt-6-luna', input: `Said before:\n${transcript(said.slice(-8)) || '(nothing)'}\n\nQuestion: ${question}`, questions: [HARD] },
-    { signal, timeout: 1500, maxRetries: 0 },
-  );
-  if (a?.type !== 'score') return { effort: 'low', score: NaN };
-  // 分界来自三十多个中英文问题的实测
-  return { effort: a.score < 0.5 ? 'none' : a.score < 1 ? 'low' : 'medium', score: a.score };
+/** 有多难，0 到 2。看不出来就是 NaN */
+export async function howHard(client: OpenAI, question: string, said: Said[], signal?: AbortSignal): Promise<number> {
+  try {
+    const { answers: [a] } = await client.decisions.create(
+      { model: 'gpt-6-luna', input: `Said before:\n${transcript(said.slice(-8)) || '(nothing)'}\n\nQuestion: ${question}`, questions: [HARD] },
+      { signal, timeout: 1500, maxRetries: 0 },
+    );
+    return a?.type === 'score' ? a.score : NaN;
+  } catch {
+    return NaN;
+  }
+}
+
+/** 难题在 24 道要算的题上实测过：不想 6/12，Terra 想一下 32/36，Sol 36/36。Sol 一次约 2 美分，是前两档的三倍多 */
+const DEEP = { model: 'gpt-6.2-sol', effort: 'medium', cost: 2 } as const;
+const SOME = { model: 'gpt-6.1-terra', effort: 'low', cost: 1 } as const;
+const QUICK = { model: 'gpt-6.1-terra', effort: 'none', cost: 1 } as const;
+
+/** 用哪个模型、想多久、算几次。deep 为 false 就不用贵的那个。看不出难度取中间。Live 也照这个来：中等的不想就答，会讲不全 */
+export function mindFor(hard: number, deep: boolean): Mind & { cost: 1 | 2 } {
+  return hard >= 1 && deep ? DEEP : hard < 0.5 ? QUICK : SOME;
 }

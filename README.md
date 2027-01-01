@@ -43,7 +43,7 @@ select email, created_at from waitlist order by created_at desc;
 
 | 接口 | 做什么 | 用到 |
 | --- | --- | --- |
-| `app/api/ask` | 先判断问题值得想多久，再看着白板回答，一行一个 JSON 边想边发 | `gpt-6.1-terra`，档位由 Decisions API 选 |
+| `app/api/ask` | 先判断问题有多难，再看着白板回答，一行一个 JSON 边想边发 | `gpt-6.1-terra`，难题换 `gpt-6.2-sol`；难度由 Decisions API 判断 |
 | `app/api/turn` | Live 模式里先判断说完没，说完了再判断要不要回 | Decisions API（`gpt-6-luna`） |
 | `app/api/voice` | 发一次性通行证，应用拿着它直接连语音服务 | Inworld；旧内测版用 ElevenLabs |
 | `app/api/account` | 验过 Apple 签名的购买凭据，换一天有效的通行证和余额 | Neon |
@@ -51,6 +51,6 @@ select email, created_at from waitlist order by created_at desc;
 
 需要的环境变量：`OPENAI_API_KEY`、`INWORLD_API_KEY`、`DATABASE_URL`，还有旧内测版在用时的 `ELEVENLABS_API_KEY`，内测再加 `UNRULED_ACCESS`（自己定的访问码，逗号分隔）。缺了就返回 503，不会产生费用。
 
-**账本**在 `lib/shop/`。没有账号：应用交上 Apple 签过名的购买凭据，`apple.ts` 一路验到 Apple Root CA - G3，`wallet.ts` 记到钱包里（`wallets` 和 `receipts` 两张表，第一次用时自动建）。同一笔只入一次账，退了款会扣回来。一次回答开始时扣，没答成就放回去；云端语音由应用按钟表报秒数。套餐和加购的数量在 `goods.ts`，要和应用里的 `Plan.swift` 一致。带访问码的不计数。
+**账本**在 `lib/shop/`。没有账号：应用交上 Apple 签过名的购买凭据，`apple.ts` 一路验到 Apple Root CA - G3，`wallet.ts` 记到钱包里（`wallets` 和 `receipts` 两张表，第一次用时自动建）。同一笔只入一次账，退了款会扣回来。一次回答开始时扣，没答成就放回去；难题用 Sol，成本是平常的三倍多，算两次，只剩一次时改用平常的模型；云端语音由应用按钟表报秒数。套餐和加购的数量在 `goods.ts`，要和应用里的 `Plan.swift` 一致。带访问码的不计数。
 
 `/privacy` 写的是数据去了哪里。换供应商或多存了什么，要跟着改。

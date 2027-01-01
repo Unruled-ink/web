@@ -73,9 +73,9 @@ export async function take(wallet: string, what: 'answers' | 'voice', n: number,
   return r ? { ...left(r), fromPlan: Number(r.from_plan) } : null;
 }
 
-/** 没答成，原样放回去 */
-export async function giveBack(wallet: string, fromPlan: boolean) {
-  await run([[fromPlan ? 'update wallets set answers_used = greatest(0, answers_used - 1) where id = $1' : 'update wallets set answers_extra = answers_extra + 1 where id = $1', [wallet]]]);
+/** 没答成，原样放回去：n 次里有 fromPlan 次出自套餐，其余是单买的 */
+export async function giveBack(wallet: string, n: number, fromPlan: number) {
+  await run([['update wallets set answers_used = greatest(0, answers_used - $2::int), answers_extra = answers_extra + $3::int where id = $1', [wallet, fromPlan, n - fromPlan]]]);
 }
 
 // ---------- 入账 ----------

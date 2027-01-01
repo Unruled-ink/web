@@ -1,18 +1,19 @@
 import OpenAI from 'openai';
 import { answer, type Plotted } from '@/lib/ai/answer';
-import { effortFor } from '@/lib/ai/effort';
+import { howHard, mindFor } from '@/lib/ai/effort';
 import { fail, gate, readSaid, why } from '@/lib/ai/gate';
 import { Pieces } from '@/lib/ai/pieces';
 import { giveBack, take } from '@/lib/shop/wallet';
 
 // 看着白板回答一个问题。一行一个 JSON，边想边发：
+//   {"cost": 1}      这次算几次回答，难题算两次。总是第一行
 //   {"say": "..."}    这一步要说的话。每来一个 say 就是新的一步，一步接一步放完
 //   {"place": {...}}  这一步画在哪一块，动笔前先到。fresh 表示是新画的，不是在原有的东西上标注
 //   {"ink": {...}}    画在板上的一样东西，坐标和收到的图一致，可以超出图的右边和下边
 //   {"done": true} 或 {"error": "..."}  最后一行。done 后面带着 left，还剩多少
-// 开始答就先扣一次，没答成再放回去。不够时返回 402
+// 开始答就先扣掉，没答成再放回去。不够时返回 402；只剩一次又是难题，就用平常的模型答，只算一次
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const JPEG = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 
@@ -33,25 +34,36 @@ export async function POST(request: Request) {
   const room: number[][] = (Array.isArray(b.room) ? b.room : []).filter(numbers).slice(0, 6).map((r: number[]) => r.map(Math.round));
   const language = typeof b.language === 'string' && /^[A-Za-z0-9-]{2,20}$/.test(b.language) ? b.language : 'en';
 
+  const pen = typeof b.pen === 'string' && /^[a-z]{3,12}$/.test(b.pen) ? b.pen : 'orange';
+
+  const stop = new AbortController(); // 对方走了就别再花钱生成
+  request.signal.addEventListener('abort', () => stop.abort());
+  const client = new OpenAI({ maxRetries: 1 });
+  const said = readSaid(b.said);
+  // 对话里判断要不要回的时候已经顺便看过难度，应用会带过来；别的现在看
+  const hard = typeof b.hard === 'number' ? b.hard : await howHard(client, question, said, stop.signal);
+  let mind = mindFor(hard, b.deep !== false);
+
   let paid: Awaited<ReturnType<typeof take>> = null;
   if (who.wallet) {
-    try { paid = await take(who.wallet, 'answers', 1); } catch (e) { console.error('ask: no ledger |', why(e)); return fail(503, 'ledger-down'); }
+    try {
+      paid = await take(who.wallet, 'answers', mind.cost);
+      if (!paid && mind.cost > 1) {
+        mind = mindFor(hard, false);
+        paid = await take(who.wallet, 'answers', mind.cost);
+      }
+    } catch (e) { console.error('ask: no ledger |', why(e)); return fail(503, 'ledger-down'); }
     if (!paid) return fail(402, 'spent');
   }
 
   const lines = new TextEncoder();
-  const stop = new AbortController(); // 对方走了就别再花钱生成
-  request.signal.addEventListener('abort', () => stop.abort());
   const body = new ReadableStream<Uint8Array>({
     async start(out) {
       const send = (v: object) => out.enqueue(lines.encode(JSON.stringify(v) + '\n'));
       let given = false; // 发出去过内容了
       try {
-        const client = new OpenAI({ maxRetries: 1 });
-        const said = readSaid(b.said);
-        // 对话里等不起，直接答；点了 Ask 的先看这个问题值得想多久，看不出来就取中间
-        const effort = b.live === true ? 'none' : await effortFor(client, question, said, stop.signal).then((r) => r.effort, () => 'low' as const);
-        const stream = await answer(client, { question, image: b.image, width: size[0], height: size[1], focus, graphs, room, said, language }, effort, stop.signal);
+        send({ cost: mind.cost });
+        const stream = await answer(client, { question, image: b.image, width: size[0], height: size[1], focus, graphs, room, said, language, pen, hanzi: b.hanzi === true }, mind, stop.signal);
         const pieces = new Pieces();
         let end = 'cut-off'; // 没等到结束事件就断了
         for await (const e of stream) {
@@ -70,7 +82,7 @@ export async function POST(request: Request) {
           send({ error: 'model-down' });
         }
       }
-      if (paid && !given) await giveBack(who.wallet!, paid.fromPlan > 0).catch((e) => console.error('ask: not given back |', why(e)));
+      if (paid && !given) await giveBack(who.wallet!, mind.cost, paid.fromPlan).catch((e) => console.error('ask: not given back |', why(e)));
       try { out.close(); } catch {} // 对方已经走了
     },
     cancel() { stop.abort(); },
