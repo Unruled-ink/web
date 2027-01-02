@@ -21,14 +21,19 @@ export function gate(request: Request, needs: string): Response | { wallet: stri
 
 export type Said = { at: number; who: 'user' | 'unruled'; text: string };
 
+const line = (l: { at?: unknown; who?: unknown; text?: unknown } | null): Said[] =>
+  typeof l?.text === 'string' && l.text.trim() && Number.isFinite(l.at)
+    ? [{ at: Math.round(l.at as number), who: l.who === 'unruled' ? 'unruled' : 'user', text: l.text.slice(0, 1000) }]
+    : [];
+
 /** 最近说过的话，长度和条数都有上限，读不懂的丢掉 */
-export function readSaid(v: unknown): Said[] {
-  if (!Array.isArray(v)) return [];
-  return v.slice(-40).flatMap((l) =>
-    typeof l?.text === 'string' && l.text.trim() && Number.isFinite(l.at)
-      ? [{ at: Math.round(l.at), who: l.who === 'unruled' ? ('unruled' as const) : ('user' as const), text: l.text.slice(0, 1000) }]
-      : [],
-  );
+export const readSaid = (v: unknown): Said[] => (Array.isArray(v) ? v.slice(-40).flatMap(line) : []);
+
+/** 从头到尾说过的话。有一句读不懂就全不要，不然后面的编号对不上。最多三小时出头 */
+export function readAll(v: unknown): Said[] {
+  if (!Array.isArray(v) || v.length > 6000) return [];
+  const all = v.flatMap(line);
+  return all.length === v.length && all.reduce((n, l) => n + l.text.length, 0) <= 240_000 ? all : [];
 }
 
 export const transcript = (said: Said[]) => said.map((l) => `[${l.at}s] ${l.who === 'user' ? 'them' : 'you'}: ${l.text}`).join('\n');

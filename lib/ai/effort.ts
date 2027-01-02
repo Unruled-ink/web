@@ -3,7 +3,7 @@ import type { Mind } from './answer';
 import { transcript, type Said } from './gate';
 
 // 这个问题值得想多久。简单的马上答；要一步步算的换更强的模型。
-// cost 是用几个 credits。只有这里知道，应用照着服务端说的扣；要改只改这里，别在界面上写死是几个。
+// cost 是用几个 credits。只有这里知道，应用照着服务端说的扣；要改只改这里，别在界面上写死是几个。总结用几个在 recap.ts 里。
 
 const HARD = {
   type: 'score' as const,
